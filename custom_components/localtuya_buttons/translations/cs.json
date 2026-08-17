@@ -1,0 +1,148 @@
+{
+  "config": {
+    "step": {
+      "menu": {
+        "title": "LocalTuya Buttons",
+        "description": "Nakonfigurovaných tlačítek: {configured}",
+        "menu_options": {
+          "learn": "Naučit tlačítko (stisknout)",
+          "manual": "Přidat tlačítko ručně",
+          "remove": "Odebrat tlačítka",
+          "finish": "Dokončit"
+        }
+      },
+      "learn_timeout": {
+        "title": "Žádný stisk nezachycen",
+        "description": "V časovém limitu nic nepřišlo.\n\nNejčastější příčina je, že datapoint není v LocalTuyi nakonfigurovaný jako entita — bez toho pro něj LocalTuya žádnou událost neposílá. Přidej datapoint v LocalTuyi (stačí senzor) a zkus to znovu, nebo tlačítko zadej ručně.",
+        "menu_options": {
+          "learn": "Zkusit znovu",
+          "manual": "Zadat ručně",
+          "menu": "Zpět"
+        }
+      },
+      "name": {
+        "title": "Pojmenování tlačítka",
+        "description": "Zachycený signál:\n\n| | |\n|---|---|\n| Zařízení | **{device}** |\n| Device ID | `{device_id}` |\n| Datapoint | `{dp}` |\n| Hodnota | `{value}` |\n\nPokud to není tlačítko, které jsi stiskl — události LocalTuyi jsou společná sběrnice a senzor hlásící naměřenou hodnotu vypadá podobně — zaškrtni *Čekat na jiný stisk*. Signál výše se pak po zbytek této konfigurace bude ignorovat.\n\nEntita se zavěsí pod zařízení, takže se jeho název doplní automaticky: pojmenuj tlačítko *Večeře*, ne *Vypínač kuchyň večeře*.",
+        "data": {
+          "name": "Název tlačítka",
+          "event_type": "Typ interakce",
+          "retry": "Špatný signál — čekat na jiný stisk"
+        },
+        "data_description": {
+          "event_type": "Odhadnuto z hodnoty. Používají ho obecné automatizace pro tlačítka; neovlivňuje, který signál entitu spustí."
+        }
+      },
+      "manual": {
+        "title": "Ruční přidání tlačítka",
+        "description": "Vyber zařízení, napiš jeho Tuya device ID, případně obojí. Výběr určuje, na kartě kterého zařízení entita skončí; ID určuje, na které události reaguje. Každé tlačítko ID potřebuje — je to jediné, co rozliší dva stejné vypínače — takže když ho z výběru nejde zjistit, zadej ho ručně. Nalezeno {count} zařízení LocalTuya.\n\nID, které odpovídá známému LocalTuya zařízení, se pod něj zařadí automaticky; jinak se založí zařízení pojmenované podle ID.",
+        "data": {
+          "name": "Název tlačítka",
+          "device": "Zařízení",
+          "device_id": "Tuya device ID",
+          "dp": "Datapoint (dp_id)",
+          "value": "Hodnota",
+          "event_type": "Typ interakce"
+        },
+        "data_description": {
+          "event_type": "Nech prázdné a odhadne se z hodnoty."
+        }
+      },
+      "remove": {
+        "title": "Odebrání tlačítek",
+        "description": "Vybraná tlačítka i jejich entity budou smazány.",
+        "data": {
+          "buttons": "Tlačítka"
+        }
+      }
+    },
+    "progress": {
+      "wait_for_press": "Teď stiskni tlačítko. Čekám až {timeout} sekund — formulář pokračuje sám, jakmile stisk zachytí."
+    },
+    "error": {
+      "name_required": "Zadej název tlačítka.",
+      "device_required": "Vyber zařízení nebo zadej Tuya device ID.",
+      "dp_required": "Zadej datapoint.",
+      "duplicate_button": "Kombinace zařízení, datapointu a hodnoty už je nakonfigurovaná.",
+      "device_id_required": "Z vybraného zařízení se nepodařilo zjistit Tuya device ID — zadej ho ručně."
+    },
+    "abort": {
+      "single_instance_allowed": "LocalTuya Buttons už je nastavená. Další tlačítka přidej přes Konfigurovat u stávajícího záznamu."
+    }
+  },
+  "options": {
+    "step": {
+      "menu": {
+        "title": "LocalTuya Buttons",
+        "description": "Nakonfigurovaných tlačítek: {configured}",
+        "menu_options": {
+          "learn": "Naučit tlačítko (stisknout)",
+          "manual": "Přidat tlačítko ručně",
+          "remove": "Odebrat tlačítka",
+          "finish": "Uložit"
+        }
+      },
+      "learn_timeout": {
+        "title": "Žádný stisk nezachycen",
+        "description": "V časovém limitu nic nepřišlo.\n\nNejčastější příčina je, že datapoint není v LocalTuyi nakonfigurovaný jako entita — bez toho pro něj LocalTuya žádnou událost neposílá. Přidej datapoint v LocalTuyi (stačí senzor) a zkus to znovu, nebo tlačítko zadej ručně.",
+        "menu_options": {
+          "learn": "Zkusit znovu",
+          "manual": "Zadat ručně",
+          "menu": "Zpět"
+        }
+      },
+      "name": {
+        "title": "Pojmenování tlačítka",
+        "description": "Zachycený signál:\n\n| | |\n|---|---|\n| Zařízení | **{device}** |\n| Device ID | `{device_id}` |\n| Datapoint | `{dp}` |\n| Hodnota | `{value}` |\n\nPokud to není tlačítko, které jsi stiskl — události LocalTuyi jsou společná sběrnice a senzor hlásící naměřenou hodnotu vypadá podobně — zaškrtni *Čekat na jiný stisk*. Signál výše se pak po zbytek této konfigurace bude ignorovat.\n\nEntita se zavěsí pod zařízení, takže se jeho název doplní automaticky: pojmenuj tlačítko *Večeře*, ne *Vypínač kuchyň večeře*.",
+        "data": {
+          "name": "Název tlačítka",
+          "event_type": "Typ interakce",
+          "retry": "Špatný signál — čekat na jiný stisk"
+        },
+        "data_description": {
+          "event_type": "Odhadnuto z hodnoty. Používají ho obecné automatizace pro tlačítka; neovlivňuje, který signál entitu spustí."
+        }
+      },
+      "manual": {
+        "title": "Ruční přidání tlačítka",
+        "description": "Vyber zařízení, napiš jeho Tuya device ID, případně obojí. Výběr určuje, na kartě kterého zařízení entita skončí; ID určuje, na které události reaguje. Každé tlačítko ID potřebuje — je to jediné, co rozliší dva stejné vypínače — takže když ho z výběru nejde zjistit, zadej ho ručně. Nalezeno {count} zařízení LocalTuya.\n\nID, které odpovídá známému LocalTuya zařízení, se pod něj zařadí automaticky; jinak se založí zařízení pojmenované podle ID.",
+        "data": {
+          "name": "Název tlačítka",
+          "device": "Zařízení",
+          "device_id": "Tuya device ID",
+          "dp": "Datapoint (dp_id)",
+          "value": "Hodnota",
+          "event_type": "Typ interakce"
+        },
+        "data_description": {
+          "event_type": "Nech prázdné a odhadne se z hodnoty."
+        }
+      },
+      "remove": {
+        "title": "Odebrání tlačítek",
+        "description": "Vybraná tlačítka i jejich entity budou smazány.",
+        "data": {
+          "buttons": "Tlačítka"
+        }
+      }
+    },
+    "progress": {
+      "wait_for_press": "Teď stiskni tlačítko. Čekám až {timeout} sekund — formulář pokračuje sám, jakmile stisk zachytí."
+    },
+    "error": {
+      "name_required": "Zadej název tlačítka.",
+      "device_required": "Vyber zařízení nebo zadej Tuya device ID.",
+      "dp_required": "Zadej datapoint.",
+      "duplicate_button": "Kombinace zařízení, datapointu a hodnoty už je nakonfigurovaná.",
+      "device_id_required": "Z vybraného zařízení se nepodařilo zjistit Tuya device ID — zadej ho ručně."
+    }
+  },
+  "selector": {
+    "button_event_type": {
+      "options": {
+        "press_end": "Krátký stisk",
+        "long_press_end": "Dlouhý stisk",
+        "multi_press_end": "Vícenásobný stisk (dvojitý, trojitý…)"
+      }
+    }
+  }
+}

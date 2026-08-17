@@ -1,0 +1,13 @@
+{
+  "domain": "localtuya_buttons",
+  "name": "LocalTuya Buttons",
+  "after_dependencies": ["localtuya"],
+  "codeowners": ["@metaathron"],
+  "config_flow": true,
+  "documentation": "https://github.com/metaathron/ha-localtuya-buttons",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/metaathron/ha-localtuya-buttons/issues",
+  "single_config_entry": true,
+  "version": "1.0.0"
+}
