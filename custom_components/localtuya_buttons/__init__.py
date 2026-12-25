@@ -7,7 +7,8 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_BUTTONS,
@@ -133,7 +134,9 @@ def _async_purge_removed_buttons(hass: HomeAssistant, entry: ConfigEntry) -> Non
     }
 
     removed = 0
-    for entity in list(er.async_entries_for_config_entry(entity_registry, entry.entry_id)):
+    for entity in list(
+        er.async_entries_for_config_entry(entity_registry, entry.entry_id)
+    ):
         if entity.unique_id in known:
             continue
         entity_registry.async_remove(entity.entity_id)
@@ -144,7 +147,9 @@ def _async_purge_removed_buttons(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
     # A device left without entities would linger as an empty card.
     device_registry = dr.async_get(hass)
-    for device in list(dr.async_entries_for_config_entry(device_registry, entry.entry_id)):
+    for device in list(
+        dr.async_entries_for_config_entry(device_registry, entry.entry_id)
+    ):
         if er.async_entries_for_device(
             entity_registry, device.id, include_disabled_entities=True
         ):

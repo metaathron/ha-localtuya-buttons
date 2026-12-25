@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import uuid
 from typing import Any
-
-import voluptuous as vol
+import uuid
 
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -25,6 +23,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
     TextSelector,
 )
+import voluptuous as vol
 
 from .const import (
     CONF_BUTTONS,
@@ -238,18 +237,15 @@ class _ButtonFlowMixin:
                 return
             if signal_id(device_id, dp, value) in self._rejected:
                 return
-            captured.update(
-                {CONF_DEVICE_ID: device_id, CONF_DP: dp, CONF_VALUE: value}
-            )
+            captured.update({CONF_DEVICE_ID: device_id, CONF_DP: dp, CONF_VALUE: value})
             pressed.set()
 
         unsubs = [
-            self.hass.bus.async_listen(name, _capture)
-            for name in DEFAULT_EVENT_NAMES
+            self.hass.bus.async_listen(name, _capture) for name in DEFAULT_EVENT_NAMES
         ]
         try:
             await asyncio.wait_for(pressed.wait(), timeout=LEARN_TIMEOUT)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return None
         finally:
             for unsub in unsubs:
