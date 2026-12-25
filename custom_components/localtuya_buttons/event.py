@@ -5,11 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from homeassistant.components.event import (
-    ATTR_MULTI_PRESS_COUNT,
-    EventDeviceClass,
-    EventEntity,
-)
+from homeassistant.components.event import EventDeviceClass, EventEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
@@ -19,6 +15,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import (
     ATTR_DEVICE_ID,
     ATTR_DP,
+    ATTR_MULTI_PRESS_COUNT,
+    ATTR_PRESS_COUNT,
     ATTR_VALUE,
     CONF_BUTTONS,
     CONF_DEVICE_ID,
@@ -117,7 +115,9 @@ class LocalTuyaButtonEvent(EventEntity):
             ATTR_VALUE: value,
         }
         if self._event_type == EVENT_TYPE_MULTI_PRESS:
-            attributes[ATTR_MULTI_PRESS_COUNT] = guess_press_count(value)
+            count = guess_press_count(value)
+            attributes[ATTR_PRESS_COUNT] = count
+            attributes[ATTR_MULTI_PRESS_COUNT] = count
 
         self._trigger_event(self._event_type, attributes)
         self.async_write_ha_state()
@@ -149,23 +149,25 @@ def build_device_info(hass: HomeAssistant, button: dict[str, Any]) -> DeviceInfo
     if not name:
         name = f"Tuya {device_id}" if device_id else "LocalTuya Buttons"
 
-    device_info = DeviceInfo(
-        identifiers={(DOMAIN, device_id or "unassigned")},
-        name=name,
-        manufacturer="Tuya",
-        model="Buttons",
-    )
+    # Collected first, because a DeviceInfo cannot be changed like a dict any more.
+    fields: dict[str, Any] = {
+        "identifiers": {(DOMAIN, device_id or "unassigned")},
+        "name": name,
+        "manufacturer": "Tuya",
+        "model": "Buttons",
+    }
     if device_id:
         # Shown on the device page, which saves digging through entity
         # attributes when writing automations or filing a bug report.
-        device_info["serial_number"] = device_id
+        fields["serial_number"] = device_id
     if source is not None:
         # Deliberately via_device_id, not via_device: identifiers are only
         # unique per config entry since 2026.8, so an identifier pair no longer
         # points at a single device.
-        device_info["via_device_id"] = source.id
+        # A child device cannot be linked to, its parent can.
+        fields["via_device_id"] = getattr(source, "parent_device_id", None) or source.id
 
-    return device_info
+    return DeviceInfo(**fields)
 
 
 def _source_device(

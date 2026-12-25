@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from homeassistant.components.event import ATTR_EVENT_TYPE, ATTR_MULTI_PRESS_COUNT
+from homeassistant.components.event import ATTR_EVENT_TYPE
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
@@ -65,7 +65,10 @@ async def test_multi_press_count(hass: HomeAssistant) -> None:
     )
     await setup_entry(hass, entry)
     await press(hass, "1", "triple", TUYA_ID)
-    assert hass.states.get(DINNER).attributes[ATTR_MULTI_PRESS_COUNT] == 3
+    attributes = hass.states.get(DINNER).attributes
+    assert attributes["press_count"] == 3
+    # The name used before Home Assistant 2026.12.
+    assert attributes["multi_press_count"] == 3
 
 
 async def test_device_is_linked_to_localtuya(

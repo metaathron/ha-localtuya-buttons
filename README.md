@@ -146,7 +146,7 @@ automation:
 - Single config entry for the whole installation — add the integration once, manage every button from one place.
 - Learn mode that advances by itself on a press, with protection against picking up unrelated traffic on the LocalTuya event bus.
 - Manual entry for datapoints that cannot be learned.
-- Standard `ButtonEventType` mapping, guessed from the datapoint value and overridable per button. `multi_press_end` carries a `multi_press_count` attribute.
+- Standard `ButtonEventType` mapping, guessed from the datapoint value and overridable per button. `multi_press_end` carries a `press_count` attribute (also available under its older name `multi_press_count`).
 - Devices named after, and linked to, their LocalTuya counterparts, with names kept in sync.
 - Removed buttons take their entities with them; emptied devices are cleaned up.
 - Czech and English UI.

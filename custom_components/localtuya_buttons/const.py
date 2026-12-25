@@ -42,3 +42,7 @@ CONF_IDENTIFIERS: Final = "identifiers"
 ATTR_DEVICE_ID: Final = "device_id"
 ATTR_DP: Final = "dp"
 ATTR_VALUE: Final = "value"
+# Home Assistant 2026.12 renamed this attribute from multi_press_count to
+# press_count. Both are sent, so automations using the old name keep working.
+ATTR_PRESS_COUNT: Final = "press_count"
+ATTR_MULTI_PRESS_COUNT: Final = "multi_press_count"
