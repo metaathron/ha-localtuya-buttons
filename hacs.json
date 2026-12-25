@@ -1,5 +1,7 @@
 {
   "name": "LocalTuya Buttons",
+  "filename": "localtuya_buttons.zip",
+  "zip_release": true,
   "render_readme": true,
   "homeassistant": "2026.8.0",
   "hide_default_branch": true
