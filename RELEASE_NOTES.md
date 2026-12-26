@@ -10,6 +10,7 @@
 
 ### Changed
 
+- Added the category shown in the Home Assistant Marketplace.
 - Releases now include `localtuya_buttons.zip`, which HACS installs.
 
 ### Development

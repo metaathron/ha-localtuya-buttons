@@ -2,6 +2,7 @@
   "domain": "localtuya_buttons",
   "name": "LocalTuya Buttons",
   "after_dependencies": ["localtuya"],
+  "categories": ["buttons_remotes"],
   "codeowners": ["@metaathron"],
   "config_flow": true,
   "documentation": "https://github.com/metaathron/ha-localtuya-buttons",
