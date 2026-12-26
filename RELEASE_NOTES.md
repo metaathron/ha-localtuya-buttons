@@ -2,6 +2,7 @@
 
 ### New
 
+- Diagnostics can be downloaded from the page of the integration. Names and device IDs are hidden.
 - Multi-press events carry the `press_count` attribute, the name used since Home Assistant 2026.12. The older `multi_press_count` is still sent, so existing automations keep working.
 
 ### Fixed
@@ -15,6 +16,7 @@
 
 ### Development
 
+- The installation steps in the README are hidden in the Home Assistant Marketplace.
 - Tightened the permissions of the GitHub workflows, pinned the actions they use and added a security policy.
 - Added tests, linting and Dependabot.
 

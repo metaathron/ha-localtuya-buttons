@@ -26,28 +26,27 @@ This integration listens to the same event and gives you `event.kitchen_switch_d
 
 ---
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### Installation via HACS
+### Installation via the Home Assistant Marketplace / HACS
 
-1. Add this repository as a custom repository to HACS:
+1. Open this repository in your Home Assistant. It is added as a custom repository if it is not in the catalog yet:
 
-[![Add Repository](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=metaathron&repository=ha-localtuya-buttons&category=Integration)
+[![Open this repository in the Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=metaathron&repository=ha-localtuya-buttons&category=integration)
 
-2. Use HACS to install the integration.
-3. Restart Home Assistant.
-4. Set up the integration using the UI:
+2. Install the integration and restart Home Assistant.
+3. Set up the integration using the UI:
 
 [![Add Integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=localtuya_buttons)
 
 ### Manual Installation
 
-1. Download the integration files from the GitHub repository.
-2. Place the `custom_components/localtuya_buttons` folder in the `custom_components` directory of Home Assistant.
+1. Download `localtuya_buttons.zip` from the [latest release](https://github.com/metaathron/ha-localtuya-buttons/releases/latest).
+2. Extract it to `custom_components/localtuya_buttons` in the configuration directory of Home Assistant.
 3. Restart Home Assistant.
-4. Set up the integration using the UI:
-
-[![Add Integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=localtuya_buttons)
+4. Set up the integration using the button above.
+<!-- ha-marketplace:exclude-end -->
 
 ---
 
