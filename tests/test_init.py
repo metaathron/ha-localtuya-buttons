@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from homeassistant.components.event import ATTR_EVENT_TYPE
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNKNOWN
@@ -168,3 +170,15 @@ async def test_typed_boolean(hass: HomeAssistant) -> None:
     hass.bus.async_fire(EVENT, {"device_id": TUYA_ID, "dp": 1, "value": True})
     await hass.async_block_till_done()
     assert hass.states.get(DINNER).state != STATE_UNKNOWN
+
+
+async def test_failed_setup_leaves_no_listener(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """Nothing keeps handling events of an entry that is not loaded."""
+    with patch.object(
+        hass.config_entries, "async_forward_entry_setups", side_effect=ValueError
+    ):
+        await setup_entry(hass, entry)
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert EVENT not in hass.bus.async_listeners()
