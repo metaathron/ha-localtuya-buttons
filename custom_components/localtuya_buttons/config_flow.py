@@ -468,7 +468,8 @@ class _ButtonFlowMixin:
     async def _async_finish(self) -> ConfigFlowResult:
         raise NotImplementedError
 
-    async def async_remove(self) -> None:
+    @callback
+    def async_remove(self) -> None:
         """Clean up when the flow is discarded."""
         if self._detect_task is not None and not self._detect_task.done():
             self._detect_task.cancel()

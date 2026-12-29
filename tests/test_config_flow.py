@@ -162,3 +162,17 @@ async def test_options_flow_removes_button(
     result = await _choose(options, flow_id, "finish")
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options[CONF_BUTTONS] == []
+
+
+async def test_closed_dialog_stops_learning(
+    hass: HomeAssistant, recwarn: pytest.WarningsRecorder
+) -> None:
+    """Closing the dialog ends the wait for a press and cleans up."""
+    flow = hass.config_entries.flow
+    flow_id = await _start_flow(hass)
+    await _choose(flow, flow_id, "learn")
+    assert "localtuya_device_dp_triggered" in hass.bus.async_listeners()
+    flow.async_abort(flow_id)
+    await hass.async_block_till_done()
+    assert "localtuya_device_dp_triggered" not in hass.bus.async_listeners()
+    assert not [w for w in recwarn if "never awaited" in str(w.message)]
