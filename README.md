@@ -53,7 +53,7 @@ This integration listens to the same event and gives you `event.kitchen_switch_d
 ## Requirements
 
 - Home Assistant 2026.8 or newer. The integration uses `ButtonEventType` and the [post-2026.8 device model](https://developers.home-assistant.io/blog/2026/07/21/device-registry-single-config-entry/), where a device belongs to exactly one config entry.
-- LocalTuya — either [xZetsubou/hass-localtuya](https://github.com/xZetsubou/hass-localtuya) or the original [rospogrigio/localtuya](https://github.com/rospogrigio/localtuya).
+- LocalTuya from [xZetsubou/hass-localtuya](https://github.com/xZetsubou/hass-localtuya). The original [rospogrigio/localtuya](https://github.com/rospogrigio/localtuya) does not fire the events this integration needs.
 
 > **Important:** LocalTuya only fires an event for a datapoint that is configured as an entity on the device. If a button does nothing in learn mode, add its datapoint in LocalTuya first — any entity type will do, a sensor is the least intrusive — and try again.
 
@@ -155,7 +155,7 @@ automation:
 ## Notes
 
 - **No connection is opened to the Tuya device.** The integration only reads the Home Assistant event bus, so it cannot interfere with LocalTuya's single local TCP session — the reason a second integration talking to the device directly would be a bad idea.
-- Both `localtuya_device_dp_triggered` and `localtuya_device_triggered` are listened to, and the payload is parsed tolerantly (`dp`/`dp_id`, `value`/`dp_value`, `device_id`/`dev_id`), so both LocalTuya forks work. Bulk state-update events are deliberately ignored — they fire on every poll and would produce false button presses.
+- Both `localtuya_device_dp_triggered` and `localtuya_device_triggered` are listened to, and the payload is parsed tolerantly (`dp`/`dp_id`, `value`/`dp_value`, `device_id`/`dev_id`), so other forks of LocalTuya that fire such events work too. Bulk state-update events are deliberately ignored — they fire on every poll and would produce false button presses.
 - The event names are stored in the config entry option `event_names` and can be edited in `.storage/core.config_entries` if your fork uses something else.
 
 ---
