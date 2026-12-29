@@ -17,6 +17,7 @@ from custom_components.localtuya_buttons.const import (
     CONF_DEVICE_ID,
     CONF_DEVICE_NAME,
     CONF_DP,
+    CONF_EVENT_NAMES,
     CONF_EVENT_TYPE,
     CONF_NAME,
     CONF_REGISTRY_ID,
@@ -204,3 +205,21 @@ async def test_rejected_sensor_stays_ignored(hass: HomeAssistant) -> None:
     await press(hass, "1", "double_click", TUYA_ID)
     result = await flow.async_configure(flow_id)
     assert result["description_placeholders"]["value"] == "double_click"
+
+
+async def test_learn_from_another_event(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """Learning listens to the same events as the buttons."""
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_EVENT_NAMES: ["my_event"]}
+    )
+    options = hass.config_entries.options
+    flow_id = (await options.async_init(entry.entry_id))["flow_id"]
+    with patch("custom_components.localtuya_buttons.config_flow.LEARN_TIMEOUT", 0.5):
+        await _choose(options, flow_id, "learn")
+        hass.bus.async_fire("my_event", {"device_id": "a", "dp": "7", "value": "scene"})
+        await hass.async_block_till_done()
+    result = await options.async_configure(flow_id)
+    assert result["step_id"] == "name"

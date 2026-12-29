@@ -17,6 +17,14 @@ _LOGGER = logging.getLogger(__name__)
 PressCallback = Callable[[str, str, str], None]
 
 
+def configured_event_names(entry: ConfigEntry) -> list[str]:
+    """Return the names of the events LocalTuya fires."""
+    configured = entry.options.get(CONF_EVENT_NAMES)
+    if isinstance(configured, list) and configured:
+        return [str(name) for name in configured]
+    return list(DEFAULT_EVENT_NAMES)
+
+
 @dataclass(slots=True)
 class _Subscription:
     """One entity waiting for one (device, datapoint, value) combination."""
@@ -51,10 +59,7 @@ class ButtonHub:
     @property
     def event_names(self) -> list[str]:
         """Event names to listen on."""
-        configured = self.entry.options.get(CONF_EVENT_NAMES)
-        if isinstance(configured, list) and configured:
-            return [str(name) for name in configured]
-        return list(DEFAULT_EVENT_NAMES)
+        return configured_event_names(self.entry)
 
     @callback
     def async_start(self) -> None:

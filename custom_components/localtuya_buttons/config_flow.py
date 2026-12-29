@@ -41,6 +41,7 @@ from .const import (
     LEARN_TIMEOUT,
     LOCALTUYA_DOMAIN,
 )
+from .hub import configured_event_names
 from .util import (
     SUPPORTED_EVENT_TYPES,
     guess_event_type,
@@ -151,6 +152,7 @@ class _ButtonFlowMixin:
     hass: HomeAssistant
     _buttons: list[dict[str, Any]]
     _rejected: set[str]
+    _event_names: list[str] = DEFAULT_EVENT_NAMES
     _detect_task: asyncio.Task | None = None
     _detected: dict[str, str] | None = None
 
@@ -241,7 +243,7 @@ class _ButtonFlowMixin:
             pressed.set()
 
         unsubs = [
-            self.hass.bus.async_listen(name, _capture) for name in DEFAULT_EVENT_NAMES
+            self.hass.bus.async_listen(name, _capture) for name in self._event_names
         ]
         try:
             await asyncio.wait_for(pressed.wait(), timeout=LEARN_TIMEOUT)
@@ -527,6 +529,7 @@ class LocalTuyaButtonsOptionsFlow(_ButtonFlowMixin, OptionsFlow):
                 dict(button)
                 for button in self.config_entry.options.get(CONF_BUTTONS, [])
             ]
+            self._event_names = configured_event_names(self.config_entry)
             self._loaded = True
         return await self.async_step_menu()
 
