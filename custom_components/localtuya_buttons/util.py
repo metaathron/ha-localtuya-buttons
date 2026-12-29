@@ -72,7 +72,12 @@ def normalize_event(data: Mapping[str, Any]) -> tuple[str, str, str] | None:
 
 
 def signal_key(dp: Any, value: Any) -> str:
-    """Build a stable key identifying a (datapoint, value) pair."""
+    """Build a stable key identifying a (datapoint, value) pair.
+
+    An event carries a real boolean, which becomes "True", but people type "true".
+    """
+    if str(value).lower() in ("true", "false"):
+        value = str(value).lower()
     return f"{dp}␟{value}"
 
 

@@ -25,7 +25,7 @@ from custom_components.localtuya_buttons.util import (
     EVENT_TYPE_PRESS,
 )
 
-from .conftest import TUYA_ID, button, press, setup_entry
+from .conftest import EVENT, TUYA_ID, button, press, setup_entry
 
 DINNER = "event.kitchen_switch_dinner"
 
@@ -152,3 +152,19 @@ async def test_device_added_again_to_localtuya(
     (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     assert device.name == "Hall switch"
     assert device.via_device_id == tuya_device.id
+
+
+async def test_typed_boolean(hass: HomeAssistant) -> None:
+    """A button entered by hand with the value true reacts to a boolean."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=3,
+        options={CONF_BUTTONS: [button("b1", "Dinner", "1", **{CONF_VALUE: "true"})]},
+    )
+    await setup_entry(hass, entry)
+    hass.bus.async_fire(EVENT, {"device_id": TUYA_ID, "dp": 1, "value": False})
+    await hass.async_block_till_done()
+    assert hass.states.get(DINNER).state == STATE_UNKNOWN
+    hass.bus.async_fire(EVENT, {"device_id": TUYA_ID, "dp": 1, "value": True})
+    await hass.async_block_till_done()
+    assert hass.states.get(DINNER).state != STATE_UNKNOWN
