@@ -81,6 +81,19 @@ def signal_id(device_id: Any, dp: Any, value: Any) -> str:
     return f"{device_id}␟{dp}␟{value}"
 
 
+def rejection_key(device_id: Any, dp: Any, value: Any) -> str:
+    """Build the key under which learn mode remembers a rejected signal.
+
+    A sensor reports another number every time, so all numbers of its datapoint
+    are rejected at once. Gestures of one button stay distinguishable.
+    """
+    try:
+        float(value)
+    except ValueError:
+        return signal_id(device_id, dp, value)
+    return signal_id(device_id, dp, "number")
+
+
 def guess_event_type(value: Any) -> str:
     """Guess the standard button event type from the datapoint value.
 

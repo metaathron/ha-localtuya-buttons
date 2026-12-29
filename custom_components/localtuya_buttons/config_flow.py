@@ -45,7 +45,7 @@ from .util import (
     SUPPORTED_EVENT_TYPES,
     guess_event_type,
     normalize_event,
-    signal_id,
+    rejection_key,
     signal_key,
 )
 
@@ -235,7 +235,7 @@ class _ButtonFlowMixin:
             # time and the retry would never get anywhere.
             if self._is_configured(device_id, dp, value):
                 return
-            if signal_id(device_id, dp, value) in self._rejected:
+            if rejection_key(device_id, dp, value) in self._rejected:
                 return
             captured.update({CONF_DEVICE_ID: device_id, CONF_DP: dp, CONF_VALUE: value})
             pressed.set()
@@ -314,7 +314,7 @@ class _ButtonFlowMixin:
         if user_input is not None:
             if user_input.get(FIELD_RETRY):
                 # Remember the rejection so the same signal cannot win again.
-                self._rejected.add(signal_id(device_id, dp, value))
+                self._rejected.add(rejection_key(device_id, dp, value))
                 self._detected = None
                 return await self.async_step_learn()
 

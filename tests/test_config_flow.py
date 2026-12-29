@@ -28,7 +28,7 @@ from custom_components.localtuya_buttons.util import (
     EVENT_TYPE_PRESS,
 )
 
-from .conftest import TUYA_ID, press
+from .conftest import EVENT, TUYA_ID, press
 
 SETUP = "custom_components.localtuya_buttons.async_setup_entry"
 
@@ -176,3 +176,31 @@ async def test_closed_dialog_stops_learning(
     await hass.async_block_till_done()
     assert "localtuya_device_dp_triggered" not in hass.bus.async_listeners()
     assert not [w for w in recwarn if "never awaited" in str(w.message)]
+
+
+async def test_rejected_sensor_stays_ignored(hass: HomeAssistant) -> None:
+    """A thermometer does not win again with the next reading."""
+
+    def ignored(dp: str, value: str, device_id: str) -> None:
+        # Not press(), which would wait until learn mode gives up.
+        hass.bus.async_fire(EVENT, {"device_id": device_id, "dp": dp, "value": value})
+
+    flow = hass.config_entries.flow
+    flow_id = await _start_flow(hass)
+    await _choose(flow, flow_id, "learn")
+    await press(hass, "5", "21.5", "thermometer")
+    result = await flow.async_configure(flow_id)
+    assert result["description_placeholders"]["value"] == "21.5"
+
+    await flow.async_configure(flow_id, {"retry": True})
+    ignored("5", "21.6", "thermometer")
+    await press(hass, "1", "single_click", TUYA_ID)
+    result = await flow.async_configure(flow_id)
+    assert result["description_placeholders"]["value"] == "single_click"
+
+    # Another gesture of a rejected button can still be learned.
+    await flow.async_configure(flow_id, {"retry": True})
+    ignored("1", "single_click", TUYA_ID)
+    await press(hass, "1", "double_click", TUYA_ID)
+    result = await flow.async_configure(flow_id)
+    assert result["description_placeholders"]["value"] == "double_click"
