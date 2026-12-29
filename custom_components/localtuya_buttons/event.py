@@ -29,6 +29,7 @@ from .const import (
     CONF_VALUE,
     DOMAIN,
 )
+from .devices import find_localtuya_device
 from .hub import ButtonHub
 from .util import (
     EVENT_TYPE_MULTI_PRESS,
@@ -175,9 +176,11 @@ def _source_device(
 ) -> dr.DeviceEntry | None:
     """Look up the LocalTuya device this button came from, if it still exists."""
     registry_id = str(button.get(CONF_REGISTRY_ID) or "")
-    if not registry_id:
-        return None
-    return dr.async_get(hass).async_get(registry_id)
+    if registry_id and (device := dr.async_get(hass).async_get(registry_id)):
+        return device
+    # A device removed from LocalTuya and added again has another registry id.
+    tuya_id = str(button.get(CONF_DEVICE_ID) or "")
+    return find_localtuya_device(hass, tuya_id) if tuya_id else None
 
 
 # Kept importable for the test-suite and for readability of the event payloads.

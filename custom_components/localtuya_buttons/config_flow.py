@@ -39,8 +39,8 @@ from .const import (
     DEFAULT_EVENT_NAMES,
     DOMAIN,
     LEARN_TIMEOUT,
-    LOCALTUYA_DOMAIN,
 )
+from .devices import find_localtuya_device, localtuya_devices, tuya_device_id
 from .hub import configured_event_names
 from .util import (
     SUPPORTED_EVENT_TYPES,
@@ -67,36 +67,6 @@ TITLE = "LocalTuya Buttons"
 # --- device registry helpers -------------------------------------------------
 
 
-def _localtuya_devices(hass: HomeAssistant) -> list[dr.DeviceEntry]:
-    """Return every device registered by a LocalTuya config entry."""
-    dev_reg = dr.async_get(hass)
-    devices: list[dr.DeviceEntry] = []
-    seen: set[str] = set()
-    for entry in hass.config_entries.async_entries(LOCALTUYA_DOMAIN):
-        for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
-            if device.id in seen:
-                continue
-            seen.add(device.id)
-            devices.append(device)
-    devices.sort(key=lambda device: (device.name_by_user or device.name or "").lower())
-    return devices
-
-
-def _tuya_device_id(device: dr.DeviceEntry) -> str:
-    """Best-effort extraction of the Tuya device id from a device entry."""
-    for domain, identifier in device.identifiers:
-        if domain != LOCALTUYA_DOMAIN:
-            continue
-        value = str(identifier)
-        # LocalTuya forks prefix the identifier differently; strip what we know.
-        for prefix in ("local_", "localtuya_"):
-            if value.startswith(prefix):
-                value = value[len(prefix) :]
-                break
-        return value
-    return ""
-
-
 def _device_label(device: dr.DeviceEntry) -> str:
     return device.name_by_user or device.name or device.id
 
@@ -117,19 +87,12 @@ def _resolve_device(
         device = dr.async_get(hass).async_get(registry_id)
 
     if device is None and tuya_id:
-        device = next(
-            (
-                candidate
-                for candidate in _localtuya_devices(hass)
-                if _tuya_device_id(candidate) == tuya_id
-            ),
-            None,
-        )
+        device = find_localtuya_device(hass, tuya_id)
 
     if device is None:
         return "", (f"Tuya {tuya_id}" if tuya_id else TITLE), tuya_id
 
-    return device.id, _device_label(device), (tuya_id or _tuya_device_id(device))
+    return device.id, _device_label(device), (tuya_id or tuya_device_id(device))
 
 
 def _event_type_selector() -> SelectSelector:
@@ -360,7 +323,7 @@ class _ButtonFlowMixin:
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Add a button by filling everything in by hand."""
-        devices = _localtuya_devices(self.hass)
+        devices = localtuya_devices(self.hass)
         errors: dict[str, str] = {}
 
         if user_input is not None:

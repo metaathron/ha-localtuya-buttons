@@ -135,3 +135,20 @@ async def test_newer_version_is_not_loaded(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, version=4)
     await setup_entry(hass, entry)
     assert entry.state is ConfigEntryState.MIGRATION_ERROR
+
+
+async def test_device_added_again_to_localtuya(
+    hass: HomeAssistant, tuya_device: dr.DeviceEntry
+) -> None:
+    """The link survives a new registry entry of the same switch."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=3,
+        options={
+            CONF_BUTTONS: [button("b1", "Dinner", "1", **{CONF_REGISTRY_ID: "gone"})]
+        },
+    )
+    await setup_entry(hass, entry)
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert device.name == "Hall switch"
+    assert device.via_device_id == tuya_device.id
