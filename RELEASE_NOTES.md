@@ -1,3 +1,18 @@
+## v1.2.0
+
+### Fixes
+
+- Closing the dialog no longer leaves a warning in the log.
+- **Wait for another press** ignores a sensor for good, not only the reading it reported.
+- Learning listens to the events set in `event_names`, like the buttons do.
+- The link to a LocalTuya device survives removing and adding it again in LocalTuya.
+- A button entered by hand with the value `true` or `false` reacts.
+- Nothing keeps listening when the setup fails.
+
+### Documentation
+
+- The integration needs LocalTuya from xZetsubou; the original one does not fire the necessary events.
+
 ## v1.1.0
 
 ### New
