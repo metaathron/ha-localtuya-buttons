@@ -78,6 +78,7 @@
           "learn": "Learn a button (press it)",
           "manual": "Add a button manually",
           "remove": "Remove buttons",
+          "settings": "Settings",
           "finish": "Save"
         }
       },
@@ -122,6 +123,18 @@
         "description": "Selected buttons and their entities will be deleted.",
         "data": {
           "buttons": "Buttons"
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "description": "A press of one button can arrive from LocalTuya and through the Tuya cloud. The first one is used at once and the other one is ignored.",
+        "data": {
+          "cloud": "React to presses from the Tuya cloud",
+          "duplicate_window": "Ignore the second copy for"
+        },
+        "data_description": {
+          "cloud": "Needs the Tuya integration or Xtend Tuya. Buttons then work even when LocalTuya loses the device.",
+          "duplicate_window": "Raise it when one press fires twice. Quick presses in a row from the same source always count."
         }
       }
     },

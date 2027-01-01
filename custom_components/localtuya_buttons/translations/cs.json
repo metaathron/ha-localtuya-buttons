@@ -78,6 +78,7 @@
           "learn": "Naučit tlačítko (stisknout)",
           "manual": "Přidat tlačítko ručně",
           "remove": "Odebrat tlačítka",
+          "settings": "Nastavení",
           "finish": "Uložit"
         }
       },
@@ -122,6 +123,18 @@
         "description": "Vybraná tlačítka i jejich entity budou smazány.",
         "data": {
           "buttons": "Tlačítka"
+        }
+      },
+      "settings": {
+        "title": "Nastavení",
+        "description": "Stisk jednoho tlačítka může přijít z LocalTuyi i přes cloud Tuya. První se použije hned a druhý se ignoruje.",
+        "data": {
+          "cloud": "Reagovat na stisky z cloudu Tuya",
+          "duplicate_window": "Druhou kopii ignorovat po dobu"
+        },
+        "data_description": {
+          "cloud": "Vyžaduje integraci Tuya nebo Xtend Tuya. Tlačítka pak fungují, i když LocalTuya zařízení ztratí.",
+          "duplicate_window": "Zvyš, když se jeden stisk spustí dvakrát. Rychlé stisky za sebou ze stejného zdroje platí vždy."
         }
       }
     },

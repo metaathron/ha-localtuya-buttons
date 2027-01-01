@@ -17,6 +17,7 @@ from .const import (
     ATTR_DP,
     ATTR_MULTI_PRESS_COUNT,
     ATTR_PRESS_COUNT,
+    ATTR_SOURCE,
     ATTR_VALUE,
     CONF_BUTTONS,
     CONF_DEVICE_ID,
@@ -108,12 +109,15 @@ class LocalTuyaButtonEvent(EventEntity):
         )
 
     @callback
-    def _async_handle_press(self, device_id: str, dp: str, value: str) -> None:
+    def _async_handle_press(
+        self, device_id: str, dp: str, value: str, source: str
+    ) -> None:
         """Fire the event and push the new state."""
         attributes: dict[str, Any] = {
             ATTR_DEVICE_ID: device_id,
             ATTR_DP: dp,
             ATTR_VALUE: value,
+            ATTR_SOURCE: source,
         }
         if self._event_type == EVENT_TYPE_MULTI_PRESS:
             count = guess_press_count(value)

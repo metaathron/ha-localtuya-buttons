@@ -140,6 +140,19 @@ automation:
 
 ---
 
+## Presses through the Tuya cloud
+
+If the [Tuya](https://www.home-assistant.io/integrations/tuya/) integration or [Xtend Tuya](https://github.com/azerty9971/xtend_tuya) knows the same device, its presses fire the same entities. The buttons then work even when LocalTuya loses the device.
+
+- The first press is used at once, no matter where it comes from. The same press from the other source is ignored when it arrives within one second.
+- Quick presses in a row from one source all count.
+- Buttons are paired by the Tuya device ID, the datapoint and the gesture (`single_click` is `click` in the cloud, `long_press` is `press`).
+- The `source` attribute is `local` or `cloud`.
+- Under **Configure → Settings** you can turn the cloud off and change the time.
+- Nothing helps when the button itself is offline, for example when a Zigbee gateway stops working. Neither side hears about the press then.
+
+---
+
 ## Features
 
 - Single config entry for the whole installation — add the integration once, manage every button from one place.
@@ -148,6 +161,7 @@ automation:
 - Standard `ButtonEventType` mapping, guessed from the datapoint value and overridable per button. `multi_press_end` carries a `press_count` attribute (also available under its older name `multi_press_count`).
 - Devices named after, and linked to, their LocalTuya counterparts, with names kept in sync.
 - Removed buttons take their entities with them; emptied devices are cleaned up.
+- Presses from the Tuya cloud as a second source, without duplicates; can be turned off.
 - Czech and English UI.
 
 ---

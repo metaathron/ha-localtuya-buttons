@@ -165,6 +165,23 @@ async def test_options_flow_removes_button(
     assert entry.options[CONF_BUTTONS] == []
 
 
+async def test_options_flow_settings(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """The cloud can be turned off without touching the buttons."""
+    entry.add_to_hass(hass)
+    options = hass.config_entries.options
+    flow_id = (await options.async_init(entry.entry_id))["flow_id"]
+    result = await _choose(options, flow_id, "settings")
+    assert result["data_schema"]({}) == {"cloud": True, "duplicate_window": 1.0}
+    await options.async_configure(flow_id, {"cloud": False, "duplicate_window": 2.5})
+    result = await _choose(options, flow_id, "finish")
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert len(entry.options[CONF_BUTTONS]) == 1
+    assert entry.options["cloud"] is False
+    assert entry.options["duplicate_window"] == 2.5
+
+
 async def test_closed_dialog_stops_learning(
     hass: HomeAssistant, recwarn: pytest.WarningsRecorder
 ) -> None:

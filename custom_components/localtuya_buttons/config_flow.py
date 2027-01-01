@@ -17,6 +17,9 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -27,18 +30,22 @@ import voluptuous as vol
 
 from .const import (
     CONF_BUTTONS,
+    CONF_CLOUD,
     CONF_DEVICE_ID,
     CONF_DEVICE_NAME,
     CONF_DP,
+    CONF_DUPLICATE_WINDOW,
     CONF_EVENT_NAMES,
     CONF_EVENT_TYPE,
     CONF_ID,
     CONF_NAME,
     CONF_REGISTRY_ID,
     CONF_VALUE,
+    DEFAULT_DUPLICATE_WINDOW,
     DEFAULT_EVENT_NAMES,
     DOMAIN,
     LEARN_TIMEOUT,
+    MAX_DUPLICATE_WINDOW,
 )
 from .devices import find_localtuya_device, localtuya_devices, tuya_device_id
 from .hub import configured_event_names
@@ -118,6 +125,7 @@ class _ButtonFlowMixin:
     _event_names: list[str] = DEFAULT_EVENT_NAMES
     _detect_task: asyncio.Task | None = None
     _detected: dict[str, str] | None = None
+    _has_settings = False
 
     # --- helpers -------------------------------------------------------------
 
@@ -167,6 +175,8 @@ class _ButtonFlowMixin:
         options = ["learn", "manual"]
         if self._buttons:
             options.append("remove")
+        if self._has_settings:
+            options.append("settings")
         options.append("finish")
         return self.async_show_menu(
             step_id="menu",
@@ -476,11 +486,14 @@ class LocalTuyaButtonsConfigFlow(_ButtonFlowMixin, ConfigFlow, domain=DOMAIN):
 
 
 class LocalTuyaButtonsOptionsFlow(_ButtonFlowMixin, OptionsFlow):
-    """Add or remove buttons after initial setup."""
+    """Add or remove buttons and change the settings after initial setup."""
+
+    _has_settings = True
 
     def __init__(self) -> None:
         self._buttons = []
         self._rejected = set()
+        self._settings: dict[str, Any] = {}
         self._loaded = False
 
     async def async_step_init(
@@ -496,8 +509,46 @@ class LocalTuyaButtonsOptionsFlow(_ButtonFlowMixin, OptionsFlow):
             self._loaded = True
         return await self.async_step_menu()
 
+    async def async_step_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose how presses from the Tuya cloud are handled."""
+        if user_input is not None:
+            self._settings = user_input
+            return await self.async_step_menu()
+
+        current = {**self.config_entry.options, **self._settings}
+        return self.async_show_form(
+            step_id="settings",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_CLOUD, default=current.get(CONF_CLOUD, True)
+                    ): BooleanSelector(),
+                    vol.Required(
+                        CONF_DUPLICATE_WINDOW,
+                        default=current.get(
+                            CONF_DUPLICATE_WINDOW, DEFAULT_DUPLICATE_WINDOW
+                        ),
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=0.1,
+                            max=MAX_DUPLICATE_WINDOW,
+                            step=0.1,
+                            unit_of_measurement="s",
+                            mode=NumberSelectorMode.BOX,
+                        )
+                    ),
+                }
+            ),
+        )
+
     async def _async_finish(self) -> ConfigFlowResult:
         return self.async_create_entry(
             title="",
-            data={**self.config_entry.options, CONF_BUTTONS: self._buttons},
+            data={
+                **self.config_entry.options,
+                **self._settings,
+                CONF_BUTTONS: self._buttons,
+            },
         )

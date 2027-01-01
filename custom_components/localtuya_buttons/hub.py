@@ -5,16 +5,30 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 import logging
+import time
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from .const import CONF_EVENT_NAMES, DEFAULT_EVENT_NAMES
+from .cloud import cloud_devices, datapoint_of_code, is_recent, same_value
+from .const import (
+    CLOUD_REPEAT,
+    CLOUD_SIGNAL,
+    CONF_CLOUD,
+    CONF_DUPLICATE_WINDOW,
+    CONF_EVENT_NAMES,
+    DEFAULT_DUPLICATE_WINDOW,
+    DEFAULT_EVENT_NAMES,
+    SOURCE_CLOUD,
+    SOURCE_LOCAL,
+)
 from .util import normalize_event, signal_key
 
 _LOGGER = logging.getLogger(__name__)
 
-PressCallback = Callable[[str, str, str], None]
+PressCallback = Callable[[str, str, str, str], None]
 
 
 def configured_event_names(entry: ConfigEntry) -> list[str]:
@@ -30,7 +44,44 @@ class _Subscription:
     """One entity waiting for one (device, datapoint, value) combination."""
 
     device_id: str
+    dp: str
+    value: str
     press_callback: PressCallback
+    last_press: float = float("-inf")
+    last_source: str = ""
+    last_cloud: float = float("-inf")
+    last_stamp: Any = None
+
+    @callback
+    def press(self, value: str, source: str, window: float) -> None:
+        """Use a press, unless it is the same one from the other source.
+
+        Presses from one source are never compared with each other, so quick
+        presses in a row all count.
+        """
+        now = time.monotonic()
+        if source != self.last_source and now - self.last_press <= window:
+            _LOGGER.debug("Press from %s is a copy, ignoring it", source)
+            return
+        self.last_press = now
+        self.last_source = source
+        self.press_callback(self.device_id, self.dp, value, source)
+
+    @callback
+    def is_announced_again(self, timestamp: Any) -> bool:
+        """Whether this cloud press was already announced.
+
+        The Tuya integration and Xtend Tuya announce the same press, each on its
+        own. The second one comes almost immediately, or carries the same time.
+        """
+        now = time.monotonic()
+        again = now - self.last_cloud < CLOUD_REPEAT or (
+            timestamp is not None and timestamp == self.last_stamp
+        )
+        if not again:
+            self.last_cloud = now
+            self.last_stamp = timestamp
+        return again
 
     def matches(self, device_id: str) -> bool:
         """Whether an event from ``device_id`` belongs to this subscription.
@@ -47,7 +98,8 @@ class ButtonHub:
     """Fans LocalTuya trigger events out to the button entities.
 
     A single set of listeners is registered per config entry, no matter how many
-    buttons or devices it covers.
+    buttons or devices it covers. Presses also come through the Tuya cloud, if one
+    of its integrations is installed. Whichever comes first is used.
     """
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -55,6 +107,11 @@ class ButtonHub:
         self.entry = entry
         self._unsubs: list[Callable[[], None]] = []
         self._subscriptions: dict[str, list[_Subscription]] = {}
+        self._cloud_unsubs: dict[str, Callable[[], None]] = {}
+        self._cloud_enabled = bool(entry.options.get(CONF_CLOUD, True))
+        self._duplicate_window = float(
+            entry.options.get(CONF_DUPLICATE_WINDOW, DEFAULT_DUPLICATE_WINDOW)
+        )
 
     @property
     def event_names(self) -> list[str]:
@@ -74,6 +131,9 @@ class ButtonHub:
         """Unsubscribe from the event bus."""
         while self._unsubs:
             self._unsubs.pop()()
+        for unsub in self._cloud_unsubs.values():
+            unsub()
+        self._cloud_unsubs.clear()
         self._subscriptions.clear()
 
     @callback
@@ -82,8 +142,11 @@ class ButtonHub:
     ) -> Callable[[], None]:
         """Register a callback for one (device, datapoint, value) combination."""
         key = signal_key(dp, value)
-        subscription = _Subscription(str(device_id or ""), press_callback)
+        subscription = _Subscription(
+            str(device_id or ""), str(dp), str(value), press_callback
+        )
         self._subscriptions.setdefault(key, []).append(subscription)
+        self._listen_to_cloud(subscription.device_id)
 
         @callback
         def _unregister() -> None:
@@ -121,4 +184,57 @@ class ButtonHub:
             len(subscriptions),
         )
         for subscription in subscriptions:
-            subscription.press_callback(device_id, dp, value)
+            subscription.press(value, SOURCE_LOCAL, self._duplicate_window)
+
+    @callback
+    def _listen_to_cloud(self, device_id: str) -> None:
+        """Listen to the updates of a device that come through the cloud."""
+        if not self._cloud_enabled or not device_id or device_id in self._cloud_unsubs:
+            return
+
+        @callback
+        def _handle(codes: Any = None, timestamps: Any = None) -> None:
+            self._async_handle_cloud(device_id, codes, timestamps)
+
+        self._cloud_unsubs[device_id] = async_dispatcher_connect(
+            self.hass, f"{CLOUD_SIGNAL}_{device_id}", _handle
+        )
+
+    @callback
+    def _async_handle_cloud(self, device_id: str, codes: Any, timestamps: Any) -> None:
+        """Handle one update of a device received through the cloud."""
+        # An update without the list of changes is not a press.
+        if not codes:
+            return
+        subscriptions = [
+            subscription
+            for group in self._subscriptions.values()
+            for subscription in group
+            if subscription.matches(device_id)
+        ]
+        for device in cloud_devices(self.hass, device_id):
+            known = {subscription.dp for subscription in subscriptions}
+            pressed = {
+                dp: code
+                for code in codes
+                if (dp := datapoint_of_code(device, code)) in known
+            }
+            if pressed:
+                break
+        else:
+            return
+        # A device that comes back online reports all its buttons at once.
+        if len(pressed) != 1:
+            return
+        ((dp, code),) = pressed.items()
+        timestamp = (timestamps or {}).get(code)
+        if not is_recent(timestamp):
+            return
+
+        value = device.status.get(code)
+        for subscription in subscriptions:
+            if subscription.dp != dp or not same_value(subscription.value, value):
+                continue
+            if subscription.is_announced_again(timestamp):
+                continue
+            subscription.press(subscription.value, SOURCE_CLOUD, self._duplicate_window)

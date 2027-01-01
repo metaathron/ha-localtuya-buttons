@@ -1,3 +1,12 @@
+## v1.3.0
+
+### New
+
+- **Presses through the Tuya cloud.** If the Tuya integration or Xtend Tuya is installed, the buttons also react to presses that come through it, so they work even when LocalTuya loses the device. The same entities fire, so automations stay as they are.
+- The first of the two presses is used at once, the other one is ignored when it comes within one second. The time can be changed.
+- **Settings** in the configuration dialog turn the cloud off and change the time.
+- The `source` attribute says whether the press came from LocalTuya (`local`) or from the cloud (`cloud`).
+
 ## v1.2.0
 
 ### Fixes
