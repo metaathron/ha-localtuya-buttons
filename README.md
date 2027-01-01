@@ -144,8 +144,8 @@ automation:
 
 If the [Tuya](https://www.home-assistant.io/integrations/tuya/) integration or [Xtend Tuya](https://github.com/azerty9971/xtend_tuya) knows the same device, its presses fire the same entities. The buttons then work even when LocalTuya loses the device.
 
-- The first press is used at once, no matter where it comes from. The same press from the other source is ignored when it arrives within one second.
-- Quick presses in a row from one source all count.
+- The first press is used at once, no matter where it comes from. The same press from the other source is ignored when it arrives within one second. A slower cloud does not matter either, because it says when the button was pressed.
+- Every press is paired with one copy only, so quick presses in a row all count.
 - Buttons are paired by the Tuya device ID, the datapoint and the gesture (`single_click` is `click` in the cloud, `long_press` is `press`).
 - The `source` attribute is `local` or `cloud`.
 - Under **Configure → Settings** you can turn the cloud off and change the time.

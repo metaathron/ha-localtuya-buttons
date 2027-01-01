@@ -22,7 +22,8 @@ CLOUD_DOMAINS: Final = ("tuya", "xtend_tuya")
 CLOUD_SIGNAL: Final = "tuya_entry_update"
 
 # A press arrives both from LocalTuya and through the cloud. The first one is used
-# and the other one is ignored when it comes within this many seconds.
+# and the other one is ignored when it comes, or was pressed, within this many
+# seconds.
 DEFAULT_DUPLICATE_WINDOW: Final = 1.0
 MAX_DUPLICATE_WINDOW: Final = 10
 

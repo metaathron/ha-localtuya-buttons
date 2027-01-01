@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import logging
 import time
 from typing import Any
@@ -14,6 +14,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .cloud import cloud_devices, datapoint_of_code, is_recent, same_value
 from .const import (
+    CLOUD_MAX_AGE,
     CLOUD_REPEAT,
     CLOUD_SIGNAL,
     CONF_CLOUD,
@@ -40,6 +41,17 @@ def configured_event_names(entry: ConfigEntry) -> list[str]:
 
 
 @dataclass(slots=True)
+class _Press:
+    """A used press, whose copy from the other source has not arrived yet."""
+
+    source: str
+    # When it arrived, on the clock that never jumps.
+    arrived: float
+    # When the button was pressed, if the source says so.
+    pressed: float
+
+
+@dataclass(slots=True)
 class _Subscription:
     """One entity waiting for one (device, datapoint, value) combination."""
 
@@ -47,24 +59,34 @@ class _Subscription:
     dp: str
     value: str
     press_callback: PressCallback
-    last_press: float = float("-inf")
-    last_source: str = ""
+    unpaired: list[_Press] = field(default_factory=list)
     last_cloud: float = float("-inf")
     last_stamp: Any = None
 
     @callback
-    def press(self, value: str, source: str, window: float) -> None:
-        """Use a press, unless it is the same one from the other source.
+    def press(
+        self, value: str, source: str, window: float, timestamp: Any = None
+    ) -> None:
+        """Use a press, unless it is a copy of one from the other source.
 
-        Presses from one source are never compared with each other, so quick
-        presses in a row all count.
+        Every press has at most one copy, so quick presses in a row all count,
+        whichever source is faster. A copy arrives soon after the press. When the
+        cloud is slow, the time of the press it sends tells them apart.
         """
         now = time.monotonic()
-        if source != self.last_source and now - self.last_press <= window:
-            _LOGGER.debug("Press from %s is a copy, ignoring it", source)
-            return
-        self.last_press = now
-        self.last_source = source
+        pressed = (
+            timestamp / 1000 if isinstance(timestamp, (int, float)) else time.time()
+        )
+        limit = max(window, CLOUD_MAX_AGE)
+        self.unpaired = [item for item in self.unpaired if now - item.arrived <= limit]
+        for item in self.unpaired:
+            if item.source != source and (
+                now - item.arrived <= window or abs(pressed - item.pressed) <= window
+            ):
+                _LOGGER.debug("Press from %s is a copy, ignoring it", source)
+                self.unpaired.remove(item)
+                return
+        self.unpaired.append(_Press(source, now, pressed))
         self.press_callback(self.device_id, self.dp, value, source)
 
     @callback
@@ -237,4 +259,6 @@ class ButtonHub:
                 continue
             if subscription.is_announced_again(timestamp):
                 continue
-            subscription.press(subscription.value, SOURCE_CLOUD, self._duplicate_window)
+            subscription.press(
+                subscription.value, SOURCE_CLOUD, self._duplicate_window, timestamp
+            )

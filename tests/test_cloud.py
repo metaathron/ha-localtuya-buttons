@@ -18,6 +18,7 @@ from pytest_homeassistant.common import (
     mock_integration,
 )
 
+from custom_components.localtuya_buttons import cloud as cloud_module
 from custom_components.localtuya_buttons import hub as hub_module
 from custom_components.localtuya_buttons.const import (
     CONF_BUTTONS,
@@ -31,12 +32,6 @@ from custom_components.localtuya_buttons.util import EVENT_TYPE_LONG_PRESS
 
 from .conftest import TUYA_ID, button, press, setup_entry
 
-
-def stamp_now() -> int:
-    """The time of a press as the cloud sends it."""
-    return int(time.time() * 1000)
-
-
 DINNER = "event.kitchen_switch_dinner"
 MOVIE = "event.kitchen_switch_movie"
 
@@ -44,9 +39,18 @@ MOVIE = "event.kitchen_switch_movie"
 @pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     """A clock of the hub that moves only when told to."""
+    start = time.time() - 1000
     now = SimpleNamespace(value=1000.0)
+    # The time of a press as the cloud sends it.
+    now.stamp = lambda: int((start + now.value) * 1000)
     monkeypatch.setattr(
-        hub_module, "time", SimpleNamespace(monotonic=lambda: now.value)
+        hub_module,
+        "time",
+        SimpleNamespace(monotonic=lambda: now.value, time=lambda: start + now.value),
+    )
+    # Old reports are recognised by the same clock.
+    monkeypatch.setattr(
+        cloud_module, "time", SimpleNamespace(time=lambda: start + now.value)
     )
     return now
 
@@ -121,11 +125,11 @@ async def test_first_press_is_used_at_once(
     await press(hass, "1", "scene", TUYA_ID)
     assert presses(events) == ["local"]
     clock.value += 0.4
-    await cloud_press(hass, "scene_1", stamp=stamp_now())
+    await cloud_press(hass, "scene_1", stamp=clock.stamp())
     assert presses(events) == ["local"]
 
     clock.value += 30
-    await cloud_press(hass, "scene_1", stamp=stamp_now() + 1)
+    await cloud_press(hass, "scene_1", stamp=clock.stamp())
     assert presses(events) == ["local", "cloud"]
     clock.value += 0.9
     await press(hass, "1", "scene", TUYA_ID)
@@ -144,11 +148,11 @@ async def test_quick_presses_all_count(
     events = async_capture_events(hass, "state_changed")
     await press(hass, "1", "scene", TUYA_ID)
     clock.value += 0.4
-    await cloud_press(hass, "scene_1", stamp=stamp_now())
+    await cloud_press(hass, "scene_1", stamp=clock.stamp())
     clock.value += 0.2
     await press(hass, "1", "scene", TUYA_ID)
     clock.value += 0.4
-    await cloud_press(hass, "scene_1", stamp=stamp_now() + 1)
+    await cloud_press(hass, "scene_1", stamp=clock.stamp())
     assert presses(events) == ["local", "local"]
 
 
@@ -163,8 +167,8 @@ async def test_both_cloud_integrations_announce_a_press(
     """One press fires once, and the next one fires again."""
     await setup_entry(hass, entry)
     events = async_capture_events(hass, "state_changed")
-    for number in range(2):
-        stamps = {"scene_1": stamp_now() + number} if known else None
+    for _ in range(2):
+        stamps = {"scene_1": clock.stamp()} if known else None
         for _ in range(2):
             async_dispatcher_send(
                 hass, f"tuya_entry_update_{TUYA_ID}", ["scene_1"], stamps
@@ -192,7 +196,7 @@ async def test_window_can_be_changed(
         events = async_capture_events(hass, "state_changed")
         await press(hass, "1", "scene", TUYA_ID)
         clock.value += 2
-        await cloud_press(hass, "scene_1", stamp=stamp_now() + int(window))
+        await cloud_press(hass, "scene_1", stamp=clock.stamp())
         assert presses(events) == expected
         assert await hass.config_entries.async_remove(entry.entry_id)
 
@@ -279,3 +283,54 @@ async def test_nothing_listens_after_unload(
     assert await hass.config_entries.async_unload(entry.entry_id)
     await cloud_press(hass, "scene_1")
     assert presses(events) == []
+
+
+@pytest.mark.parametrize(
+    ("order", "expected"),
+    [
+        # The copy of the first press must not swallow the second one.
+        ([(0, "cloud", 0), (0.3, "local", 0), (0.8, "local", 0.8)], 2),
+        (
+            [
+                (0, "cloud", 0),
+                (0.3, "local", 0),
+                (0.8, "local", 0.8),
+                (1, "cloud", 0.8),
+            ],
+            2,
+        ),
+        # Both copies come late, the second one after more than a second.
+        (
+            [
+                (0, "local", 0),
+                (0.4, "local", 0.4),
+                (0.9, "cloud", 0),
+                (1.6, "cloud", 0.4),
+            ],
+            2,
+        ),
+        ([(0, "local", 0), (6, "cloud", 0.1)], 1),
+        # A press which only the cloud knows about.
+        ([(0, "local", 0), (0.4, "cloud", 0), (0.9, "cloud", 0.9)], 2),
+        ([(0, "local", 0), (5, "cloud", 5)], 2),
+    ],
+)
+async def test_every_press_has_one_copy(
+    hass: HomeAssistant,
+    cloud: SimpleNamespace,
+    clock: SimpleNamespace,
+    entry: MockConfigEntry,
+    order: list[tuple[float, str, float]],
+    expected: int,
+) -> None:
+    """Quick presses are neither lost nor used twice, even with a slow cloud."""
+    await setup_entry(hass, entry)
+    events = async_capture_events(hass, "state_changed")
+    start = clock.stamp()
+    for arrived, source, pressed in order:
+        clock.value = 1000 + arrived
+        if source == "local":
+            await press(hass, "1", "scene", TUYA_ID)
+        else:
+            await cloud_press(hass, "scene_1", stamp=start + int(pressed * 1000))
+    assert len(presses(events)) == expected
