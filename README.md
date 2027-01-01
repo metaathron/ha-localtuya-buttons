@@ -148,6 +148,7 @@ If the [Tuya](https://www.home-assistant.io/integrations/tuya/) integration or [
 - Every press is paired with one copy only, so quick presses in a row all count.
 - Buttons are paired by the Tuya device ID, the datapoint and the gesture (`single_click` is `click` in the cloud, `long_press` is `press`).
 - The `source` attribute is `local` or `cloud`.
+- Learn mode hears both sides too, so a button can be learned even when LocalTuya has lost the device. The device has to be added in LocalTuya.
 - Under **Configure → Settings** you can turn the cloud off and change the time.
 - Nothing helps when the button itself is offline, for example when a Zigbee gateway stops working. Neither side hears about the press then.
 

@@ -5,10 +5,12 @@ from __future__ import annotations
 import time
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 import pytest
 from pytest_homeassistant.common import (
@@ -334,3 +336,78 @@ async def test_every_press_has_one_copy(
         else:
             await cloud_press(hass, "scene_1", stamp=start + int(pressed * 1000))
     assert len(presses(events)) == expected
+
+
+async def learn(
+    hass: HomeAssistant, *codes: str, entry: MockConfigEntry | None = None
+) -> dict[str, Any]:
+    """Press a button in learn mode through the cloud and return the next step."""
+    if entry:
+        flow = hass.config_entries.options
+        flow_id = (await flow.async_init(entry.entry_id))["flow_id"]
+    else:
+        flow = hass.config_entries.flow
+        flow_id = (await flow.async_init(DOMAIN, context={"source": SOURCE_USER}))[
+            "flow_id"
+        ]
+    with patch("custom_components.localtuya_buttons.config_flow.LEARN_TIMEOUT", 0.2):
+        await flow.async_configure(flow_id, {"next_step_id": "learn"})
+        await cloud_press(hass, *codes)
+    return await flow.async_configure(flow_id)
+
+
+async def test_learn_through_the_cloud(
+    hass: HomeAssistant, cloud: SimpleNamespace, tuya_device: dr.DeviceEntry
+) -> None:
+    """The button is stored the way LocalTuya reports it."""
+    cloud.local_strategy[3]["config_item"] = {
+        "enumMappingMap": {
+            "single_click": {"value": "click"},
+            "long_press": {"value": "press"},
+        }
+    }
+    cloud.status["switch_mode1"] = "press"
+    result = await learn(hass, "switch_mode1")
+    assert result["step_id"] == "name"
+    placeholders = result["description_placeholders"]
+    assert placeholders["device"] == "Hall switch"
+    assert (placeholders["dp"], placeholders["value"]) == ("3", "long_press")
+    assert result["data_schema"]({})["event_type"] == EVENT_TYPE_LONG_PRESS
+
+
+async def test_learn_without_translations(
+    hass: HomeAssistant, cloud: SimpleNamespace, tuya_device: dr.DeviceEntry
+) -> None:
+    """The value of the cloud is used when nothing else is known."""
+    cloud.local_strategy = {}
+    result = await learn(hass, "scene_2")
+    placeholders = result["description_placeholders"]
+    assert (placeholders["dp"], placeholders["value"]) == ("2", "scene")
+
+
+async def test_learn_ignores_what_is_not_a_button(
+    hass: HomeAssistant, cloud: SimpleNamespace, tuya_device: dr.DeviceEntry
+) -> None:
+    """A relay of the same switch is not a button."""
+    cloud.local_strategy[1] = {"status_code": "switch_1"}
+    result = await learn(hass, "switch_1")
+    assert result["step_id"] == "learn_timeout"
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_learn_follows_the_settings(
+    hass: HomeAssistant,
+    cloud: SimpleNamespace,
+    tuya_device: dr.DeviceEntry,
+    entry: MockConfigEntry,
+    enabled: bool,
+) -> None:
+    """Nothing is learned from a cloud that is turned off, nor a known button."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=3, options={**entry.options, CONF_CLOUD: enabled}
+    )
+    await setup_entry(hass, entry)
+    result = await learn(hass, "scene_2", entry=entry)
+    assert result["step_id"] == ("name" if enabled else "learn_timeout")
+    result = await learn(hass, "scene_1", entry=entry)
+    assert result["step_id"] == "learn_timeout"

@@ -12,7 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from .cloud import cloud_devices, datapoint_of_code, is_recent, same_value
+from .cloud import find_press, same_value
 from .const import (
     CLOUD_MAX_AGE,
     CLOUD_REPEAT,
@@ -225,40 +225,28 @@ class ButtonHub:
     @callback
     def _async_handle_cloud(self, device_id: str, codes: Any, timestamps: Any) -> None:
         """Handle one update of a device received through the cloud."""
-        # An update without the list of changes is not a press.
-        if not codes:
-            return
         subscriptions = [
             subscription
             for group in self._subscriptions.values()
             for subscription in group
             if subscription.matches(device_id)
         ]
-        for device in cloud_devices(self.hass, device_id):
-            known = {subscription.dp for subscription in subscriptions}
-            pressed = {
-                dp: code
-                for code in codes
-                if (dp := datapoint_of_code(device, code)) in known
-            }
-            if pressed:
-                break
-        else:
+        known = {subscription.dp for subscription in subscriptions}
+        press = find_press(
+            self.hass, device_id, codes, timestamps, lambda dp, code: dp in known
+        )
+        if press is None:
             return
-        # A device that comes back online reports all its buttons at once.
-        if len(pressed) != 1:
-            return
-        ((dp, code),) = pressed.items()
-        timestamp = (timestamps or {}).get(code)
-        if not is_recent(timestamp):
-            return
-
-        value = device.status.get(code)
         for subscription in subscriptions:
-            if subscription.dp != dp or not same_value(subscription.value, value):
+            if subscription.dp != press.dp or not same_value(
+                subscription.value, press.value
+            ):
                 continue
-            if subscription.is_announced_again(timestamp):
+            if subscription.is_announced_again(press.timestamp):
                 continue
             subscription.press(
-                subscription.value, SOURCE_CLOUD, self._duplicate_window, timestamp
+                subscription.value,
+                SOURCE_CLOUD,
+                self._duplicate_window,
+                press.timestamp,
             )

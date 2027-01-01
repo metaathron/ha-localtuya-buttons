@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 import logging
 from typing import Any
 import uuid
@@ -15,6 +16,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.selector import (
     BooleanSelector,
     NumberSelector,
@@ -28,7 +30,9 @@ from homeassistant.helpers.selector import (
 )
 import voluptuous as vol
 
+from .cloud import find_press, is_button_name, local_value, same_value
 from .const import (
+    CLOUD_SIGNAL,
     CONF_BUTTONS,
     CONF_CLOUD,
     CONF_DEVICE_ID,
@@ -127,6 +131,11 @@ class _ButtonFlowMixin:
     _detected: dict[str, str] | None = None
     _has_settings = False
 
+    @property
+    def _cloud_enabled(self) -> bool:
+        """Whether presses from the cloud can be learned."""
+        return True
+
     # --- helpers -------------------------------------------------------------
 
     def _is_configured(self, device_id: str, dp: str, value: str) -> bool:
@@ -193,8 +202,6 @@ class _ButtonFlowMixin:
 
         @callback
         def _capture(event: Event) -> None:
-            if captured:
-                return
             parsed = normalize_event(event.data)
             if parsed is None:
                 return
@@ -204,6 +211,12 @@ class _ButtonFlowMixin:
             # datapoint. Such an event has to be entered by hand instead.
             if not device_id:
                 _LOGGER.debug("Ignoring event without a device id: %s", event.data)
+                return
+            _accept(device_id, dp, value)
+
+        @callback
+        def _accept(device_id: str, dp: str, value: str) -> None:
+            if captured:
                 return
             # Skip signals that are already bound, and ones the user has just
             # rejected — otherwise a chatty sensor would win the race every
@@ -218,6 +231,12 @@ class _ButtonFlowMixin:
         unsubs = [
             self.hass.bus.async_listen(name, _capture) for name in self._event_names
         ]
+        if self._cloud_enabled:
+            unsubs += [
+                self._listen_to_cloud(tuya_id, _accept)
+                for device in localtuya_devices(self.hass)
+                if (tuya_id := tuya_device_id(device))
+            ]
         try:
             await asyncio.wait_for(pressed.wait(), timeout=LEARN_TIMEOUT)
         except TimeoutError:
@@ -227,6 +246,29 @@ class _ButtonFlowMixin:
                 unsub()
 
         return captured
+
+    @callback
+    def _listen_to_cloud(
+        self, device_id: str, accept: Callable[[str, str, str], None]
+    ) -> Callable[[], None]:
+        """Learn also from the cloud, when LocalTuya has lost the device."""
+
+        @callback
+        def _handle(codes: Any = None, timestamps: Any = None) -> None:
+            press = find_press(self.hass, device_id, codes, timestamps, is_button_name)
+            # The cloud may use another name for the gesture of a known button.
+            if press is None or any(
+                button.get(CONF_DEVICE_ID) == device_id
+                and button[CONF_DP] == press.dp
+                and same_value(button[CONF_VALUE], press.value)
+                for button in self._buttons
+            ):
+                return
+            accept(device_id, press.dp, local_value(press))
+
+        return async_dispatcher_connect(
+            self.hass, f"{CLOUD_SIGNAL}_{device_id}", _handle
+        )
 
     async def async_step_learn(
         self, user_input: dict[str, Any] | None = None
@@ -489,6 +531,12 @@ class LocalTuyaButtonsOptionsFlow(_ButtonFlowMixin, OptionsFlow):
     """Add or remove buttons and change the settings after initial setup."""
 
     _has_settings = True
+
+    @property
+    def _cloud_enabled(self) -> bool:
+        """Follow the setting, also when it was changed a moment ago."""
+        options = {**self.config_entry.options, **self._settings}
+        return bool(options.get(CONF_CLOUD, True))
 
     def __init__(self) -> None:
         self._buttons = []
